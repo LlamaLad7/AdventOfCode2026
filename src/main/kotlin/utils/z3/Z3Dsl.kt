@@ -15,9 +15,13 @@ import com.microsoft.z3.IntNum
 import com.microsoft.z3.IntSort
 import com.microsoft.z3.Model
 import com.microsoft.z3.Optimize
+import com.microsoft.z3.RatNum
+import com.microsoft.z3.RealExpr
+import com.microsoft.z3.RealSort
 import com.microsoft.z3.Solver
 import com.microsoft.z3.Sort
 import com.microsoft.z3.Status
+import java.math.BigDecimal
 import java.math.BigInteger
 
 private val _DUMMY = run {
@@ -31,11 +35,18 @@ abstract class Z3Scope(private val context: Context) {
 
     val Number.z3Int: IntExpr get() = context.mkInt(this.toLong())
     val String.z3Int: IntExpr get() = context.mkIntConst(this)
+    val Number.z3Real: RealExpr get() = context.mkReal(this.toString())
+    val String.z3Real: RealExpr get() = context.mkRealConst(this)
     val String.z3Bool: BoolExpr get() = context.mkBoolConst(this)
     fun Number.z3BV(bits: Int = 64): BitVecExpr = context.mkBV(this.toLong(), bits)
     fun String.z3BV(bits: Int = 64): BitVecExpr = context.mkBVConst(this, bits)
     val Expr<IntSort>.solution get() = (model.eval(this, true) as IntNum).int64
     val Expr<BitVecSort>.solution: BigInteger get() = (model.eval(this, true) as BitVecNum).bigInteger
+    val Expr<RealSort>.solution: BigDecimal
+        get() = (model.eval(
+            this,
+            true
+        ) as RatNum).let { it.bigIntNumerator.toBigDecimal() / it.bigIntDenominator.toBigDecimal() }
 
     infix fun <T : Sort> Expr<T>.eq(other: Expr<T>): BoolExpr = context.mkEq(this, other)
     infix fun <T : ArithSort> Expr<T>.le(other: Expr<T>): BoolExpr = context.mkLe(this, other)
@@ -43,6 +54,7 @@ abstract class Z3Scope(private val context: Context) {
     operator fun <T : ArithSort> Expr<T>.plus(other: Expr<T>): ArithExpr<T> = context.mkAdd(this, other)
     operator fun <T : ArithSort> Expr<T>.minus(other: Expr<T>): ArithExpr<T> = context.mkSub(this, other)
     operator fun <T : ArithSort> Expr<T>.times(other: Expr<T>): ArithExpr<T> = context.mkMul(this, other)
+    operator fun <T : ArithSort> Expr<T>.div(other: Expr<T>): ArithExpr<T> = context.mkDiv(this, other)
 
     infix fun BitVecExpr.and(other: BitVecExpr): BitVecExpr = context.mkBVAND(this, other)
     infix fun BitVecExpr.xor(other: BitVecExpr): BitVecExpr = context.mkBVXOR(this, other)
